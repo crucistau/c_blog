@@ -374,7 +374,7 @@ const domain = import.meta.env.VITE_APP_DOMAIN_NAME_FRONT
             {{ record.visitCount }}
           </template>
           <template v-if="column.dataIndex === 'operation'">
-            <a :href="`${domain}article/${record.id}`" target="_blank">
+            <a :href="`${domain}/article/${record.id}`" target="_blank">
               <a-button type="link" style="padding: 0">
                 <template #icon>
                   <LinkOutlined />

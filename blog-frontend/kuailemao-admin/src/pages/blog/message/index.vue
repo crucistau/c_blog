@@ -256,7 +256,7 @@ const domain = import.meta.env.VITE_APP_DOMAIN_NAME_FRONT
             {{ record.content.length > 7 ? `${record.content.slice(0, 7)}...` : record.content }}
           </template>
           <template v-if="column.dataIndex === 'operation'">
-            <a :href="`${domain}message/detail/${record.id}`" target="_blank">
+            <a :href="`${domain}/message/detail/${record.id}`" target="_blank">
               <a-button type="link" style="padding: 0">
                 <template #icon>
                   <LinkOutlined />
