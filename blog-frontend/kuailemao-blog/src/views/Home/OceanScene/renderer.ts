@@ -6,7 +6,7 @@ void main() {
   gl_Position = vec4(position, 0., 1.);
 }`;
 
-// 真实海洋图像负责场景细节，着色器只做动态折射、水线遮罩和视角位移。
+// 复用真实海洋纹理：靠近海面、弯月水膜穿过镜头、入水后视线重新清晰。
 const fragmentSource = `
 precision mediump float;
 varying vec2 uv;
@@ -26,28 +26,61 @@ vec2 cover(vec2 p, vec2 size) {
 }
 void main() {
   float t = time;
-  float descent = smoothstep(.08, .94, progress);
-  float wave = sin(uv.x * 13. + t * .8) * .012
-             + sin(uv.x * 29. - t * .55) * .006
-             + sin(uv.x * 5. + t * .37) * .013;
-  float waterline = mix(1.10, -.16, descent) + wave;
+  float approach = smoothstep(0., .42, progress);
+  float immersion = smoothstep(.16, .78, progress);
+  float depth = smoothstep(.62, 1., progress);
+  float contact = sin(immersion * 3.141593);
+
+  // 水膜两侧先接触镜头，中央略滞后；用宽缓的涌浪代替窄直线擦除。
+  float wave = sin(uv.x * 7.5 + t * .65) * .022
+             + sin(uv.x * 17. - t * .48) * .009
+             + sin(uv.x * 31. + t * .8) * .003;
+  float centerLine = mix(1.14, -.22, immersion);
+  float meniscus = (uv.x - .5) * (uv.x - .5) * .22 * contact;
+  float waterline = centerLine + wave * (.45 + contact) - meniscus;
   float edge = uv.y - waterline;
-  float crossing = exp(-abs(edge) * 60.);
-  float sea = smoothstep(.59, .77, uv.y);
-  vec2 above = (uv - .5) / (1. + descent * .12) + .5;
-  above.x += sin(uv.y * 65. + t * .7) * .0025 * sea;
-  above.y += sin(uv.x * 32. + uv.y * 24. - t) * .003 * sea;
-  above.y += crossing * wave * 1.5;
-  vec3 sky = texture2D(surface, cover(above, surfaceSize)).rgb;
-  vec2 below = uv;
-  below.y = (below.y - .5) / (1.08 + descent * .06) + .5;
-  below.x += sin(uv.y * 14. + t * .5) * .006 + sin(uv.x * 23. - t * .4) * .002;
-  below.y += sin(uv.x * 12. + t * .65) * .004;
-  below.y += crossing * .025;
-  vec3 water = texture2D(underwater, cover(below, underwaterSize)).rgb;
-  water *= 1. + sin(uv.x * 11. + uv.y * 7. + t * .4) * .018;
-  vec3 color = mix(sky, water, smoothstep(-.008, .014, edge));
-  color *= 1. - crossing * .16;
+  float filmWidth = .028 + contact * .048;
+  float filmDistance = edge / filmWidth;
+  float film = exp(-filmDistance * filmDistance);
+  float submerged = smoothstep(-filmWidth * .65, filmWidth, edge);
+
+  // 下潜前缓慢靠近浪面；图像和水膜一起折射，而非只改变遮罩位置。
+  vec2 above = (uv - vec2(.78, .6)) / (1. + approach * .18) + vec2(.78, .6);
+  above.y += approach * .045;
+  float sea = smoothstep(.58, .78, above.y);
+  above.x += sin(uv.y * 38. + t * .7) * .0025 * sea;
+  above.y += sin(uv.x * 23. + uv.y * 19. - t * .8) * .0035 * sea;
+  above += film * vec2(wave * .8, -.035 + sin(uv.x * 12. + t) * .012);
+  vec2 surfaceUv = cover(above, surfaceSize);
+  vec3 sky = texture2D(surface, surfaceUv).rgb;
+
+  // 水下的顶面跟随水线抬升，保持边界两侧的空间关联，随后继续缓缓下潜。
+  vec2 below = (uv - .5) / (1.06 + depth * .05) + .5;
+  float surfaceLift = .5 * (centerLine + sqrt(centerLine * centerLine + .0016));
+  below.y -= surfaceLift * .88;
+  below.y += depth * .045;
+  below.x += sin(uv.y * 13. + t * .5) * .004 + wave * film * .7;
+  below.y += sin(uv.x * 11. + t * .65) * .003 - film * .035;
+  vec2 waterUv = cover(below, underwaterSize);
+  vec3 water = texture2D(underwater, waterUv).rgb;
+
+  // 镜头穿过水膜时短暂散焦，再恢复清晰；只模糊接触带，文字保持真实 DOM。
+  vec2 blur = vec2(.008, .016) * film;
+  vec3 softSky = (texture2D(surface, surfaceUv + blur).rgb
+               + texture2D(surface, surfaceUv - blur).rgb) * .5;
+  vec3 softWater = (texture2D(underwater, waterUv + blur).rgb
+                 + texture2D(underwater, waterUv - blur).rgb) * .5;
+  sky = mix(sky, softSky, film * .65);
+  water = mix(water, softWater, film * .65);
+
+  // 水膜透射部分海面颜色，消除原有黑色接缝；深度增加后暖光逐渐被蓝绿吸收。
+  float transmission = exp(-max(edge, 0.) * 11.) * contact * .38;
+  water = mix(water, sky * vec3(.65, .88, .93), transmission);
+  water *= mix(vec3(1.), vec3(.86, .95, 1.), depth);
+  water *= 1. + sin(uv.x * 11. + uv.y * 7. + t * .4) * .012;
+  vec3 color = mix(sky, water, submerged);
+  vec3 reflection = texture2D(surface, cover(vec2(above.x, .62 + wave), surfaceSize)).rgb;
+  color = mix(color, reflection, film * contact * .12);
   gl_FragColor = vec4(color, 1.);
 }`;
 

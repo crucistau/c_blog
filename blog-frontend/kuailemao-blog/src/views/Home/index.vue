@@ -10,21 +10,57 @@ const journey = ref<HTMLElement>();
 const reading = ref<HTMLElement>();
 const progress = ref(0);
 const reducedMotion = ref(false);
-const titleOpacity = computed(() => reducedMotion.value ? 1 : 1 - Math.min(1, Math.max(0, (progress.value - 0.2) / 0.32)));
-const depthOpacity = computed(() => Math.min(1, Math.max(0, (progress.value - 0.6) / 0.25)));
+function fadeBetween(start: number, end: number) {
+  const amount = Math.min(1, Math.max(0, (progress.value - start) / (end - start)));
+  return amount * amount * (3 - 2 * amount);
+}
+const titleOpacity = computed(() => reducedMotion.value ? 1 : 1 - fadeBetween(0.12, 0.4));
+const depthOpacity = computed(() => fadeBetween(0.78, 0.98));
+const surfaceCaptionOpacity = computed(() => 1 - fadeBetween(0.25, 0.42));
+const underwaterCaptionOpacity = computed(() => fadeBetween(0.72, 0.88));
 let frame = 0;
+let progressFrame = 0;
+let targetProgress = 0;
+let scrollDistance = 0;
+let previousTime = 0;
 let motionQuery: MediaQueryList;
 
+// 120ms 跟随时间是入水动效参数，不修改页面滚动；文字和海景共用同一进度。
+function animateProgress(now: number) {
+  progressFrame = 0;
+  const elapsed = (now - previousTime) / 1000;
+  previousTime = now;
+  progress.value += (targetProgress - progress.value) * (1 - Math.exp(-elapsed / 0.12));
+  // 误差小于十分之一 CSS 像素时收敛，避免读文章期间保留无意义的更新循环。
+  if (Math.abs(targetProgress - progress.value) * scrollDistance > 0.1) {
+    progressFrame = requestAnimationFrame(animateProgress);
+  } else {
+    progress.value = targetProgress;
+  }
+}
 // 按首屏容器的实际高度计算下潜进度，兼容窗口缩放和移动端横竖屏切换。
-function measureProgress() {
-  frame = 0;
+function measureProgress(immediate = false) {
   if (!journey.value) return;
   const rect = journey.value.getBoundingClientRect();
-  const distance = journey.value.offsetHeight - window.innerHeight;
-  progress.value = distance > 0 ? Math.min(1, Math.max(0, -rect.top / distance)) : Number(rect.top < 0);
+  scrollDistance = journey.value.offsetHeight - window.innerHeight;
+  targetProgress = scrollDistance > 0 ? Math.min(1, Math.max(0, -rect.top / scrollDistance)) : Number(rect.top < 0);
+  if (immediate || reducedMotion.value) {
+    cancelAnimationFrame(progressFrame);
+    progressFrame = 0;
+    progress.value = targetProgress;
+  } else if (!progressFrame && progress.value !== targetProgress && !document.hidden) {
+    previousTime = performance.now();
+    progressFrame = requestAnimationFrame(animateProgress);
+  }
 }
 function scheduleMeasure() {
-  if (!frame) frame = requestAnimationFrame(measureProgress);
+  if (!frame) frame = requestAnimationFrame(() => { frame = 0; measureProgress(); });
+}
+function onVisibilityChange() {
+  cancelAnimationFrame(frame);
+  cancelAnimationFrame(progressFrame);
+  frame = progressFrame = 0;
+  if (!document.hidden) measureProgress(true);
 }
 function updateMotionPreference() {
   reducedMotion.value = motionQuery.matches;
@@ -41,13 +77,16 @@ onMounted(() => {
   motionQuery.addEventListener('change', updateMotionPreference);
   window.addEventListener('scroll', scheduleMeasure, { passive: true });
   window.addEventListener('resize', scheduleMeasure);
-  measureProgress();
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  measureProgress(true);
 });
 onUnmounted(() => {
   cancelAnimationFrame(frame);
+  cancelAnimationFrame(progressFrame);
   motionQuery.removeEventListener('change', updateMotionPreference);
   window.removeEventListener('scroll', scheduleMeasure);
   window.removeEventListener('resize', scheduleMeasure);
+  document.removeEventListener('visibilitychange', onVisibilityChange);
 });
 </script>
 
@@ -56,7 +95,7 @@ onUnmounted(() => {
     <OceanScene :progress="progress" :reduced-motion="reducedMotion" />
     <section ref="journey" class="ocean-journey" aria-label="海洋首页">
       <div class="ocean-viewport">
-        <div class="ocean-copy" :style="{ opacity: titleOpacity }" :inert="titleOpacity === 0 || undefined">
+        <div class="ocean-copy" :style="{ opacity: titleOpacity, transform: reducedMotion ? undefined : `translateY(${-32 * (1 - titleOpacity)}px)` }" :inert="titleOpacity === 0 || undefined">
           <p class="ocean-eyebrow"><template v-if="website.webInfo?.websiteName">{{ website.webInfo.websiteName }} · </template>在这里，让时间慢一点</p>
           <h1>向海而行，<br>向内探索。</h1>
           <p class="ocean-description">记录思考，也收藏生活。<br>每一次深入，都遇见新的可能。</p>
@@ -70,7 +109,10 @@ onUnmounted(() => {
           <p>让好奇心，带你继续向下。</p>
         </div>
         <div class="ocean-caption" aria-hidden="true">
-          <span>{{ progress < 0.45 ? '海面之上 · 与世界相遇' : '海面之下 · 与自己对话' }}</span>
+          <span class="ocean-caption-phases">
+            <span :style="{ opacity: surfaceCaptionOpacity }">海面之上 · 与世界相遇</span>
+            <span :style="{ opacity: underwaterCaptionOpacity }">海面之下 · 与自己对话</span>
+          </span>
           <span class="scroll-hint">向下滚动，探索更多 <ArrowDown /></span>
         </div>
       </div>
@@ -105,6 +147,8 @@ h1 { font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', serif; font-size: clam
 .ocean-depth p { margin-top: 20px; font-size: 14px; letter-spacing: .2em; color: #c0dce7; }
 .ocean-caption { position: absolute; bottom: 42px; left: 7%; right: 7%; display: flex; justify-content: space-between; gap: 24px; color: #e3f3f9; font-size: 11px; letter-spacing: .14em; }
 .scroll-hint { display: flex; gap: 15px; align-items: center; }
+.ocean-caption-phases { display: grid; }
+.ocean-caption-phases > span { grid-area: 1 / 1; }
 .ocean-reading {
   position: relative; padding: 80px 0 64px; background: rgba(4, 27, 40, .95);
   border-top: 1px solid rgba(179, 221, 239, .18); border-radius: 36px 36px 0 0;
