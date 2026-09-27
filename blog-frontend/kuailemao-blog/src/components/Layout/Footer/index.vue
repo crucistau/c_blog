@@ -3,10 +3,11 @@
 import useWebsiteStore from "@/store/modules/website.ts";
 
 const useWebsite = useWebsiteStore()
+const route = useRoute()
 
 </script>
 <template>
-  <div class="Footer">
+  <div class="Footer" :class="{ 'ocean-footer': route.name === 'home' }">
     <!-- 文章页脚 -->
     <div class="footer_container">
       <div class="footer_text">
@@ -31,6 +32,12 @@ const useWebsite = useWebsiteStore()
   display: flex;
   justify-content: center;
   align-items: center;
+}
+
+.Footer.ocean-footer {
+  background: #041b28;
+  box-shadow: none;
+  border-top: 1px solid #214050;
 }
 
 .footer_text {

@@ -1,5 +1,5 @@
 <template>
-  <div class="loading loading-active" v-show="loadingStore.isLoading">
+  <div class="loading loading-active" v-show="loadingStore.isLoading && route.name !== 'home'">
     <div class="load-box">
       <img class="loading-img" src="https://image.kuailemao.xyz/blog/loading/loading-gif.gif" alt="Loading">
       <span>比卡丘正在带着数据走向你~~</span>
@@ -10,6 +10,8 @@
 <script setup lang="ts">
 import useLoadingStore from "@/store/modules/loading.ts";
 const loadingStore = useLoadingStore()
+// 海洋首页的本地场景不依赖网站信息接口，内容组件各自展示加载状态。
+const route = useRoute()
 
 </script>
 

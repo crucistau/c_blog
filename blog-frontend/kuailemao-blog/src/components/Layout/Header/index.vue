@@ -94,7 +94,7 @@ function changeToggle({detail}) {
     <Menu/>
   </div>
   <!-- 移动端 -->
-  <div class="move_nav" style="margin-left: 1.5rem">
+  <div class="move_nav" :class="{ 'ocean-mobile-nav': route.name === 'home' }" style="margin-left: 1.5rem">
     <div>
       <div @click="drawer = true">
         <SvgIcon name="directory_icon" width="30" height="30" color="#409EFF" class="icon"/>
@@ -228,6 +228,14 @@ function changeToggle({detail}) {
   &:hover {
     transform: scale(1.1);
   }
+}
+
+.move_nav.ocean-mobile-nav {
+  margin-left: 0 !important;
+  padding-left: 1rem;
+  background: rgba(222, 238, 245, .9);
+  backdrop-filter: blur(8px);
+  color: #092e40;
 }
 
 .search_dialog_container {

@@ -8,11 +8,16 @@ import 'swiper/css/navigation';
 import 'swiper/css/pagination';
 
 const recommendArticles = ref([])
+const loading = ref(true)
+const loadError = ref(false)
 
 const modules = ref([Navigation,Pagination,Autoplay]);
 
-function loadContent(){
-  getRecommendArticleList().then(res => {
+async function loadContent(){
+  loading.value = true
+  loadError.value = false
+  try {
+    const res = await getRecommendArticleList()
     // 过滤内容
     res.data = res.data.map((item: any) => {
       item.articleContent = item.articleContent.replace(/[*#>`~\-\\[\]()\s]|(\n\n)/g, '')
@@ -21,7 +26,12 @@ function loadContent(){
       return item;
     });
     recommendArticles.value = res.data
-  })
+  } catch (error) {
+    loadError.value = true
+    console.error('首页推荐文章加载失败：', error)
+  } finally {
+    loading.value = false
+  }
 }
 
 </script>
@@ -62,10 +72,15 @@ function loadContent(){
       <div class="swiper-pagination"></div>
     </swiper>
   </div>
-  <el-skeleton v-if="recommendArticles.length == 0" :rows="5" animated />
+  <el-skeleton v-if="loading" :rows="5" animated />
+  <div v-else-if="loadError" class="recommend-status" role="status">
+    推荐文章暂时无法加载。<el-button text @click="loadContent">重试</el-button>
+  </div>
+  <p v-else-if="recommendArticles.length === 0" class="recommend-status">暂无推荐文章</p>
 </template>
 
 <style scoped lang="scss">
+.recommend-status { padding: 20px 0; line-height: 1.8; color: var(--el-text-color-secondary); }
 
 
 .recommend {

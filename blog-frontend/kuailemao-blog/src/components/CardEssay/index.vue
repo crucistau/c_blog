@@ -5,21 +5,27 @@ import usePaginationStore from "@/store/modules/pagination";
 import {useWindowSize} from "@vueuse/core";
 
 const articleList = ref([]);
+const articleContainer = ref<HTMLElement>();
+const loading = ref(true);
+const loadError = ref('');
 
 const paginationStore = usePaginationStore();
 
 // 监听页数
 watch(() => paginationStore.articlePagination.current, () => {
   getArticleListFunc()
-  // 滚动到顶部
-  window.scrollTo(0, 300);
+  // 回到文章列表，避免分页后重新进入海面首屏。
+  articleContainer.value?.scrollIntoView({ block: 'start' });
 })
 
 // 屏幕宽度
 const { width } = useWindowSize()
 
-function getArticleListFunc() {
-  getArticleList(paginationStore.articlePagination.current, paginationStore.articlePagination.pageSize).then(res => {
+async function getArticleListFunc() {
+  loading.value = true;
+  loadError.value = '';
+  try {
+    const res = await getArticleList(paginationStore.articlePagination.current, paginationStore.articlePagination.pageSize);
     if (res.code === 200) {
       paginationStore.articlePagination.total = res.data.total;
       // 过滤内容
@@ -31,9 +37,15 @@ function getArticleListFunc() {
       });
       articleList.value = res.data.page;
     } else {
+      loadError.value = res.msg;
       ElMessage.error(res.msg);
     }
-  })
+  } catch (error) {
+    loadError.value = '文章暂时无法加载，请稍后重试。';
+    console.error('首页文章加载失败：', error);
+  } finally {
+    loading.value = false;
+  }
 }
 function loadContent() {
   getArticleListFunc()
@@ -42,9 +54,9 @@ function loadContent() {
 
 <template>
   <!-- 封装文章列表卡片 -->
-  <div v-view-request="{ callback: loadContent }">
-    <template v-for="(article,index) in articleList" :key="article.id" v-if="articleList.length > 0">
-      <div v-slide-in @click="$router.push('/article/'+article.id)" class=" h-92 md:h-60 mt-4 flex flex-col md:flex-row card overflow-hidden shadow-md mb-5 mx-2 dark:bg-[#1D1D1D]">
+  <div ref="articleContainer" class="article-list" v-view-request="{ callback: loadContent }">
+    <template v-for="(article,index) in articleList" :key="article.id" v-if="articleList.length > 0 && !loading && !loadError">
+      <div v-slide-in role="link" tabindex="0" :aria-label="article.articleTitle" @keydown.enter="$router.push('/article/'+article.id)" @click="$router.push('/article/'+article.id)" class=" h-92 md:h-60 mt-4 flex flex-col md:flex-row card overflow-hidden shadow-md mb-5 mx-2 dark:bg-[#1D1D1D]">
         <div class="w-full md:h-full md:w-1/2 h-40" v-if="index % 2 == 1 || width < 768">
           <div class="relative w-full h-full">
             <div class="relative img w-full h-full">
@@ -75,7 +87,7 @@ function loadContent() {
               <span class="ml-1">{{ article.favoriteCount }}</span>
             </div>
           </div>
-          <p class="overflow-ellipsis overflow-hidden h-10 md:h-[3.9rem] leading-tight mt-2 text-[#475569]">
+          <p class="article-summary overflow-ellipsis overflow-hidden h-10 md:h-[3.9rem] leading-tight mt-2">
             {{ article.articleContent }}
           </p>
           <div class="flex space-x-2">
@@ -89,7 +101,7 @@ function loadContent() {
             <p>更新于：{{ article.updateTime }}</p>
           </div>
         </div  >
-        <div class="w-full md:h-full md:w-1/2 h-40" v-if="index % 2 == 0 && width > 768">
+        <div class="w-full md:h-full md:w-1/2 h-40" v-if="index % 2 == 0 && width >= 768">
           <div class="relative w-full h-full">
             <div class="relative img w-full h-full">
               <img class="w-full h-full object-cover" v-lazy="true" :data-src="article.articleCover" alt="文章封面">
@@ -102,12 +114,22 @@ function loadContent() {
       </div>
     </template>
   </div>
-  <template v-if="articleList.length == 0">
+  <template v-if="loading">
     <el-skeleton :rows="8" animated />
   </template>
+  <div v-else-if="loadError" class="article-status" role="status">
+    <p>{{ loadError }}</p>
+    <el-button @click="getArticleListFunc">重新加载</el-button>
+  </div>
+  <p v-else-if="articleList.length === 0" class="article-status">暂时还没有文章。</p>
 </template>
 
 <style scoped lang="scss">
+.article-list { scroll-margin-top: 72px; }
+.article-summary { color: var(--ocean-article-summary, #475569); }
+.article-status { padding: 36px 16px; text-align: center; line-height: 2; }
+.article-status .el-button { margin-top: 12px; }
+.card:focus-visible { outline: 2px solid #65bde0; outline-offset: 4px; }
 
 .card {
   border-radius: $border-radius;

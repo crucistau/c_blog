@@ -22,6 +22,7 @@ import {ref} from "vue";
 
 const userStore = useUserStore()
 const useWebsite = useWebsiteStore()
+const route = useRoute()
 // 日夜切换
 const mode = useColorMode()
 const dialogVisible = ref(false)
@@ -101,7 +102,7 @@ onUnmounted(() => {
       <Search @isShowSearch="dialogVisible = false"/>
     </el-dialog>
   </div>
-  <nav :class="{ 'hidden': !isMenuVisible, 'transparent': isTransparent }">
+  <nav :class="{ 'hidden': !isMenuVisible, 'transparent': isTransparent, 'ocean-navigation': route.name === 'home' }">
     <div id="menu-left">
       <div id="menus">
         <span id="blog-info">
@@ -286,6 +287,14 @@ onUnmounted(() => {
 </template>
 
 <style scoped lang="scss">
+nav.ocean-navigation {
+  color: #092e40;
+  .menus_item_child { color: var(--el-text-color-primary); }
+  &:not(.transparent) {
+    background-color: rgba(5, 28, 42, .94);
+    color: #e4f2f7;
+  }
+}
 nav {
   position: fixed;
   top: 0;
