@@ -48,9 +48,10 @@ const env = import.meta.env
 const isMenuVisible = ref(true);
 const isTransparent = ref(true);
 let lastScrollTop = 0;
-let scrollTimeout: number | undefined;
+let scrollFrame = 0;
 
-const handleScroll = () => {
+const readScroll = () => {
+  scrollFrame = 0;
   const currentScrollTop = window.pageYOffset || document.documentElement.scrollTop;
 
   // 控制菜单显示和隐藏
@@ -62,24 +63,19 @@ const handleScroll = () => {
   lastScrollTop = currentScrollTop <= 0 ? 0 : currentScrollTop; // For Mobile or negative scrolling
 };
 
-const debounceBackground = () => {
-  if (scrollTimeout) {
-    clearTimeout(scrollTimeout);
-  }
-  scrollTimeout = window.setTimeout(() => {
-    const currentScrollTop = window.pageYOffset || document.documentElement.scrollTop;
-    isTransparent.value = currentScrollTop === 0;
-  }, 100); // 100ms 防抖时间
+// 监听器必须是 passive：非 passive 的 scroll 回调会阻塞滚动，浏览器要等主线程执行完才能滚。
+// 回调只登记一帧，避免一次滚动里重复读取 scrollTop（每次读取都会触发强制同步布局）。
+const handleScroll = () => {
+  if (!scrollFrame) scrollFrame = requestAnimationFrame(readScroll);
 };
 
 onMounted(() => {
-  window.addEventListener('scroll', handleScroll);
-  window.addEventListener('scroll', debounceBackground);
+  window.addEventListener('scroll', handleScroll, {passive: true});
 });
 
 onUnmounted(() => {
+  cancelAnimationFrame(scrollFrame);
   window.removeEventListener('scroll', handleScroll);
-  window.removeEventListener('scroll', debounceBackground);
 });
 </script>
 

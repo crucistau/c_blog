@@ -1,98 +1,53 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { ArrowDown, ArrowRight } from '@element-plus/icons-vue';
 import Main from '@/views/Home/Main/index.vue';
 import OceanScene from './OceanScene/index.vue';
 import { getOceanTransition } from './OceanScene/transition';
+import { useDiveProgress } from './OceanScene/useDiveProgress';
 import useWebsiteStore from '@/store/modules/website';
 
 const website = useWebsiteStore();
 const journey = ref<HTMLElement>();
 const reading = ref<HTMLElement>();
-const progress = ref(0);
-const reducedMotion = ref(false);
-const transition = computed(() => getOceanTransition(progress.value));
-const titleOpacity = computed(() => reducedMotion.value ? 1 : transition.value.titleOpacity);
-const depthOpacity = computed(() => transition.value.depthOpacity);
-let frame = 0;
-let progressFrame = 0;
-let targetProgress = 0;
-let scrollDistance = 0;
-let previousTime = 0;
-let motionQuery: MediaQueryList;
 
-// 120ms 跟随时间是入水动效参数，不修改页面滚动；文字和海景共用同一进度。
-function animateProgress(now: number) {
-  progressFrame = 0;
-  const elapsed = (now - previousTime) / 1000;
-  previousTime = now;
-  progress.value += (targetProgress - progress.value) * (1 - Math.exp(-elapsed / 0.12));
-  // 误差小于十分之一 CSS 像素时收敛，避免读文章期间保留无意义的更新循环。
-  if (Math.abs(targetProgress - progress.value) * scrollDistance > 0.1) {
-    progressFrame = requestAnimationFrame(animateProgress);
-  } else {
-    progress.value = targetProgress;
-  }
-}
-// 按首屏容器的实际高度计算下潜进度，兼容窗口缩放和移动端横竖屏切换。
-function measureProgress(immediate = false) {
-  if (!journey.value) return;
-  const rect = journey.value.getBoundingClientRect();
-  // 使用同为 svh 的首屏实测高度，避免手机地址栏收起时 innerHeight 改变进度分母。
-  scrollDistance = journey.value.offsetHeight - (journey.value.firstElementChild as HTMLElement).offsetHeight;
-  targetProgress = scrollDistance > 0 ? Math.min(1, Math.max(0, -rect.top / scrollDistance)) : Number(rect.top < 0);
-  if (immediate || reducedMotion.value) {
-    cancelAnimationFrame(progressFrame);
-    progressFrame = 0;
-    progress.value = targetProgress;
-  } else if (!progressFrame && progress.value !== targetProgress && !document.hidden) {
-    previousTime = performance.now();
-    progressFrame = requestAnimationFrame(animateProgress);
-  }
-}
-function scheduleMeasure() {
-  if (!frame) frame = requestAnimationFrame(() => { frame = 0; measureProgress(); });
-}
-function onVisibilityChange() {
-  cancelAnimationFrame(frame);
-  cancelAnimationFrame(progressFrame);
-  frame = progressFrame = 0;
-  if (!document.hidden) measureProgress(true);
-}
-function updateMotionPreference() {
-  reducedMotion.value = motionQuery.matches;
-  scheduleMeasure();
-}
+// 整页只有这一个 requestAnimationFrame 循环，海景与文案在同一帧内更新。
+const { phase, reducedMotion, registerFrame, requestFrame } = useDiveProgress(journey);
+
+// 首屏文案完全淡出后移出可聚焦序列。phase 是粗粒度状态，全程只变化两三次。
+const copyHidden = computed(() => !reducedMotion.value && phase.value !== 'surface');
+
+onMounted(() => {
+  // 逐帧只往一个元素写四个自定义属性，不触发组件 patch，也不重算 computed。
+  // 改造前这里是「computed 重算 + 五处内联样式 diff + 子组件 props 更新」，每帧一次。
+  registerFrame(progress => {
+    const element = journey.value;
+    if (!element) return;
+    const transition = getOceanTransition(progress);
+    element.style.setProperty('--copy-out', String(reducedMotion.value ? 0 : transition.copyOut));
+    element.style.setProperty('--depth-in', String(transition.depthOpacity));
+    element.style.setProperty('--caption-surface', String(transition.surfaceCaptionOpacity));
+    element.style.setProperty('--caption-deep', String(transition.underwaterCaptionOpacity));
+  });
+});
+
 function dive() {
   reading.value?.scrollIntoView({ behavior: reducedMotion.value ? 'instant' : 'smooth', block: 'start' });
 }
 function focusReading() { reading.value?.focus({ preventScroll: true }); }
-
-onMounted(() => {
-  motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  updateMotionPreference();
-  motionQuery.addEventListener('change', updateMotionPreference);
-  window.addEventListener('scroll', scheduleMeasure, { passive: true });
-  window.addEventListener('resize', scheduleMeasure);
-  document.addEventListener('visibilitychange', onVisibilityChange);
-  measureProgress(true);
-});
-onUnmounted(() => {
-  cancelAnimationFrame(frame);
-  cancelAnimationFrame(progressFrame);
-  motionQuery.removeEventListener('change', updateMotionPreference);
-  window.removeEventListener('scroll', scheduleMeasure);
-  window.removeEventListener('resize', scheduleMeasure);
-  document.removeEventListener('visibilitychange', onVisibilityChange);
-});
 </script>
 
 <template>
   <div class="ocean-home">
-    <OceanScene :progress="progress" :reduced-motion="reducedMotion" />
+    <OceanScene
+      :phase="phase"
+      :reduced-motion="reducedMotion"
+      :register-frame="registerFrame"
+      :request-frame="requestFrame"
+    />
     <section ref="journey" class="ocean-journey" aria-label="海洋首页">
       <div class="ocean-viewport">
-        <div class="ocean-copy" :style="{ opacity: titleOpacity, transform: reducedMotion ? undefined : `translateY(${-70 * (1 - titleOpacity)}px)` }" :inert="titleOpacity === 0 || undefined">
+        <div class="ocean-copy" :inert="copyHidden || undefined">
           <p class="ocean-eyebrow"><template v-if="website.webInfo?.websiteName">{{ website.webInfo.websiteName }} · </template>在这里，让时间慢一点</p>
           <h1>向海而行，<br>向内探索。</h1>
           <p class="ocean-description">记录思考，也收藏生活。<br>每一次深入，都遇见新的可能。</p>
@@ -101,21 +56,21 @@ onUnmounted(() => {
             <a href="#ocean-articles" @click="focusReading">直接阅读文章</a>
           </div>
         </div>
-        <div class="ocean-depth" :style="{ opacity: depthOpacity, transform: `translateY(${24 * (1 - depthOpacity)}px)` }" aria-hidden="true">
+        <div class="ocean-depth" aria-hidden="true">
           <span>喧嚣渐远，思绪渐深。</span>
           <p>让好奇心，带你继续向下。</p>
         </div>
         <div class="ocean-caption" aria-hidden="true">
           <span class="ocean-caption-phases">
-            <span :style="{ opacity: transition.surfaceCaptionOpacity }">海面之上 · 与世界相遇</span>
-            <span :style="{ opacity: transition.underwaterCaptionOpacity }">海面之下 · 与自己对话</span>
+            <span class="caption-surface">海面之上 · 与世界相遇</span>
+            <span class="caption-deep">海面之下 · 与自己对话</span>
           </span>
           <span class="scroll-hint">向下滚动，探索更多 <ArrowDown /></span>
         </div>
       </div>
     </section>
     <section id="ocean-articles" ref="reading" class="ocean-reading" tabindex="-1" aria-labelledby="ocean-reading-title">
-      <header class="reading-heading">
+      <header v-slide-in class="reading-heading">
         <p>文字，是思绪留下的涟漪</p>
         <h2 id="ocean-reading-title">潜入文字的海洋</h2>
         <span>关于技术、生活，以及一路上的发现。</span>
@@ -126,10 +81,19 @@ onUnmounted(() => {
 </template>
 
 <style scoped lang="scss">
-.ocean-home { position: relative; isolation: isolate; background: #062433; color: #092e40; }
-.ocean-journey { height: 400svh; position: relative; }
+/* 与着色器最后淡入的颜色、文章区渐变终点保持一致，海景隐藏时不出现背景跳色。 */
+.ocean-home { position: relative; isolation: isolate; background: #041b28; color: #092e40; }
+.ocean-journey {
+  height: 260svh; position: relative;
+  --copy-out: 0; --depth-in: 0; --caption-surface: 1; --caption-deep: 0;
+}
 .ocean-viewport { position: sticky; top: 0; height: 100svh; overflow: hidden; }
-.ocean-copy { position: absolute; top: 22%; left: max(7vw, calc((100vw - 1400px) / 2)); right: 6vw; max-width: 720px; will-change: opacity; }
+/* 下潜阶段的透明度与位移全部由上面四个自定义属性驱动，逐帧不经过 Vue。 */
+.ocean-copy {
+  position: absolute; top: 22%; left: max(7vw, calc((100vw - 1400px) / 2)); right: 6vw; max-width: 720px;
+  opacity: calc(1 - var(--copy-out)); transform: translateY(calc(var(--copy-out) * -70px));
+  will-change: opacity, transform;
+}
 .ocean-eyebrow { font-size: 12px; letter-spacing: .24em; line-height: 1.7; margin-bottom: 24px; }
 h1 { font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', serif; font-size: clamp(44px, 5.6vw, 88px); font-weight: 400; line-height: 1.2; letter-spacing: -.04em; }
 .ocean-description { font-size: clamp(14px, 1.15vw, 18px); line-height: 1.9; margin-top: 24px; }
@@ -139,13 +103,19 @@ h1 { font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', serif; font-size: clam
 .dive-button svg, .scroll-hint svg { width: 18px; height: 18px; }
 .ocean-actions a { text-underline-offset: 6px; text-decoration: underline; }
 .ocean-actions :focus-visible { outline: 2px solid #123f53; outline-offset: 6px; }
-.ocean-depth { position: absolute; top: 56%; left: 7%; right: 7%; text-align: center; color: #effaff; pointer-events: none; }
+.ocean-depth {
+  position: absolute; top: 56%; left: 7%; right: 7%; text-align: center; color: #effaff; pointer-events: none;
+  opacity: var(--depth-in); transform: translateY(calc((1 - var(--depth-in)) * 24px));
+  will-change: opacity, transform;
+}
 .ocean-depth span { font-family: 'Songti SC', 'SimSun', serif; font-size: clamp(24px, 3vw, 42px); letter-spacing: .12em; }
 .ocean-depth p { margin-top: 20px; font-size: 14px; letter-spacing: .2em; color: #c0dce7; }
 .ocean-caption { position: absolute; bottom: 42px; left: 7%; right: 7%; display: flex; justify-content: space-between; gap: 24px; color: #e3f3f9; font-size: 11px; letter-spacing: .14em; }
 .scroll-hint { display: flex; gap: 15px; align-items: center; }
 .ocean-caption-phases { display: grid; }
 .ocean-caption-phases > span { grid-area: 1 / 1; }
+.caption-surface { opacity: var(--caption-surface); }
+.caption-deep { opacity: var(--caption-deep); }
 .ocean-reading {
   position: relative; padding: 80px 0 64px;
   background: linear-gradient(180deg, rgba(4, 27, 40, 0), rgba(4, 27, 40, .86) 26svh, #041b28 64svh);
@@ -176,7 +146,7 @@ h1 { font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', serif; font-size: clam
   .reading-heading { width: 100%; margin-bottom: 32px; }
 }
 @media (max-width: 540px) {
-  .ocean-journey { height: 360svh; }
+  .ocean-journey { height: 240svh; }
   .ocean-copy { top: 20%; }
   .ocean-eyebrow { font-size: 10px; letter-spacing: .12em; margin-bottom: 18px; }
   .ocean-description { margin-top: 20px; }
@@ -189,6 +159,7 @@ h1 { font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', serif; font-size: clam
   .ocean-journey { height: 100svh; }
   .ocean-viewport { position: relative; }
   .ocean-depth { display: none; }
+  .ocean-copy { will-change: auto; }
   .dive-button { transition: none; }
 }
 @media (max-height: 600px) and (min-width: 540px) {
