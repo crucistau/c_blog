@@ -106,9 +106,11 @@ function updateWebsiteInfo() {
           <a-input v-model:value="formData.visitCount" disabled />
         </a-form-item>
       </div>
+      <!-- 备案信息设置项暂时隐藏；recordInfo 仍在 formData 中随保存提交，不会清空已存值：
       <a-form-item label="备案信息">
         <a-input v-model:value="formData.recordInfo" />
       </a-form-item>
+      -->
       <div style="display: flex;justify-content: center">
         <a-button type="primary" style="margin-right: 1rem" @click="updateWebsiteInfo">
           保存

@@ -12,7 +12,9 @@ const route = useRoute()
     <div class="footer_container">
       <div class="footer_text">
         <div>&copy;{{ useWebsite.webInfo?.websiteName }}</div>
+        <!-- 备案号暂时隐藏，需要时恢复此行（数据仍由 recordInfo 字段承载）：
         <div>备案号：<a href="https://beian.miit.gov.cn">{{ useWebsite.webInfo?.recordInfo }}</a></div>
+        -->
       </div>
     </div>
   </div>
