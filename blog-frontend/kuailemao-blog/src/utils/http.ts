@@ -18,9 +18,16 @@ const http: AxiosInstance = axios.create({
 })
 
 const env = import.meta.env
-const pathRequestCount = new Map();
-const firstRequestPaths = new Set(); // 使用 Set 来记录已经请求过的路径
-let loadingShown = false;
+const firstRequestPaths = new Set<string>(); // 保留每个路径只在首次请求时显示全屏加载的规则
+const pendingLoadingRequests = new Set<InternalAxiosRequestConfig>();
+
+/** 成功、失败与取消都释放对应请求；重复路径的普通请求不影响首次加载计数。 */
+function finishRequestLoading(config?: InternalAxiosRequestConfig) {
+    if (config && pendingLoadingRequests.delete(config) && pendingLoadingRequests.size === 0) {
+        useLoadingStore().hide();
+    }
+    if (pendingLoadingRequests.size === 0) NProgress.done();
+}
 
 // request拦截器
 http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
@@ -33,13 +40,9 @@ http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
     if (!(url?.startsWith(env.VITE_YIYAN_API)) || matchingPath) {
         if (matchingPath && !firstRequestPaths.has(matchingPath)) { // 仅在第一次请求时
             firstRequestPaths.add(matchingPath);
-            pathRequestCount.set(matchingPath, (pathRequestCount.get(matchingPath) || 0) + 1);
-            if (!loadingShown){
-                loadingShown = true;
-                const loadingStore = useLoadingStore();
-                loadingStore.show();
-                NProgress.start();
-            }
+            pendingLoadingRequests.add(config);
+            if (pendingLoadingRequests.size === 1) useLoadingStore().show();
+            NProgress.start();
         } else NProgress.start();
     }
 
@@ -57,20 +60,7 @@ http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 // response拦截器
 http.interceptors.response.use(
     (response) => {
-        let url = response.config?.url;
-        let matchingPath = REQUEST_LOADING_PATH.find(path => url?.startsWith(path));
-
-        if (matchingPath) {
-            pathRequestCount.set(matchingPath, pathRequestCount.get(matchingPath) - 1);
-
-            if (pathRequestCount.get(matchingPath) === 0) { // 所有特定路径的请求都已完成
-                loadingShown = false;
-                const loadingStore = useLoadingStore();
-                loadingStore.hide();
-                pathRequestCount.clear(); // 清空整个 Map
-                NProgress.done();
-            }
-        } else NProgress.done();
+        finishRequestLoading(response.config);
 
         if(response.data.code === 1012){
             ElNotification({
@@ -83,6 +73,7 @@ http.interceptors.response.use(
         return response.data
     },
     (error: AxiosError) => {
+        finishRequestLoading(error.config);
         let message = error.message;
         if (message == "Network Error") {
             message = "后端接口连接异常";
