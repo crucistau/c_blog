@@ -10,7 +10,7 @@ import xyz.crucistau.domain.vo.TrendVO;
 import java.util.List;
 
 public interface VisitorLogMapper extends BaseMapper<VisitorLog> {
-    List<RegionStatVO> selectRegionStatistics(@Param("days") Integer days);
-    List<CityStatVO> selectCityStatistics(@Param("days") Integer days);
+    List<RegionStatVO> selectRegionStatistics();
+    List<CityStatVO> selectCityStatistics();
     List<TrendVO> selectVisitTrend(@Param("days") Integer days);
 }

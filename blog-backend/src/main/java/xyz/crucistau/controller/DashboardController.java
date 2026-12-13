@@ -36,21 +36,21 @@ public class DashboardController {
         return ResponseResult.success(dashboardService.getVisitTrend(days));
     }
 
-    @Operation(summary = "获取文章发布趋势")
+    @Operation(summary = "获取文章发布趋势(按月)")
     @GetMapping("/articleTrend")
-    public ResponseResult<List<TrendVO>> getArticleTrend(@RequestParam(value = "days", defaultValue = "7") Integer days) {
-        return ResponseResult.success(dashboardService.getArticleTrend(days));
+    public ResponseResult<List<TrendVO>> getArticleTrend() {
+        return ResponseResult.success(dashboardService.getArticleTrend());
     }
 
     @Operation(summary = "获取访客地域分布")
     @GetMapping("/visitor/region")
-    public ResponseResult<List<RegionStatVO>> getRegionStatistics(@RequestParam(value = "days", defaultValue = "30") Integer days) {
-        return ResponseResult.success(dashboardService.getRegionStatistics(days));
+    public ResponseResult<List<RegionStatVO>> getRegionStatistics() {
+        return ResponseResult.success(dashboardService.getRegionStatistics());
     }
 
     @Operation(summary = "获取访客城市分布")
     @GetMapping("/visitor/city")
-    public ResponseResult<List<CityStatVO>> getCityStatistics(@RequestParam(value = "days", defaultValue = "30") Integer days) {
-        return ResponseResult.success(dashboardService.getCityStatistics(days));
+    public ResponseResult<List<CityStatVO>> getCityStatistics() {
+        return ResponseResult.success(dashboardService.getCityStatistics());
     }
 }

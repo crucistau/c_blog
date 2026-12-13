@@ -21,8 +21,8 @@ public class VisitorLogServiceImpl extends ServiceImpl<VisitorLogMapper, Visitor
     private VisitorLogMapper visitorLogMapper;
 
     @Override
-    public List<RegionStatVO> getRegionStatistics(Integer days) {
-        return visitorLogMapper.selectRegionStatistics(days);
+    public List<RegionStatVO> getRegionStatistics() {
+        return visitorLogMapper.selectRegionStatistics();
     }
 
     @Override

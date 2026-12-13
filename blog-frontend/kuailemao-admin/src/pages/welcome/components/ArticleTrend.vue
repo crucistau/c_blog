@@ -2,14 +2,15 @@
 import { onMounted, ref, watch } from 'vue'
 import { Column } from '@antv/g2plot'
 import type { TrendItem } from '~/api/blog/dashboard'
-import { fillTrendDates } from '../utils'
+import { fillTrendMonths } from '../utils'
+
+// 与后端 selectArticleTrend 的统计窗口保持一致（最近 12 个月，含当月）
+const TREND_MONTHS = 12
 
 const props = defineProps<{
   data: TrendItem[]
-  days: number
 }>()
 
-const emit = defineEmits(['update:days'])
 const containerRef = ref<HTMLDivElement>()
 
 let plot: Column | null = null
@@ -19,8 +20,8 @@ function renderChart() {
 
   plot?.destroy()
 
-  // 补全最近 days 天日期序列，无发布的日期填 0，保证图表始终渲染完整坐标轴
-  const chartData = fillTrendDates(props.data, props.days)
+  // 补全最近 12 个月月份序列，无发布的月份填 0，保证图表始终渲染完整坐标轴
+  const chartData = fillTrendMonths(props.data, TREND_MONTHS)
 
   plot = new Column(containerRef.value, {
     data: chartData,
@@ -30,7 +31,7 @@ function renderChart() {
     columnStyle: { radius: [4, 4, 0, 0] },
     xAxis: {
       label: {
-        formatter: (text: string) => text.slice(5),
+        formatter: (text: string) => `${Number(text.slice(5))}月`,
       },
     },
     yAxis: { min: 0 },
@@ -54,19 +55,7 @@ watch(() => props.data, renderChart, { deep: true })
   <div class="trend-card">
     <div class="trend-header">
       <div class="trend-title">
-        <BarChartOutlined /> 文章发布趋势
-      </div>
-      <div class="trend-tabs">
-        <a-button
-          :type="days === 7 ? 'primary' : 'default'"
-          size="small"
-          @click="emit('update:days', 7)"
-        >7天</a-button>
-        <a-button
-          :type="days === 30 ? 'primary' : 'default'"
-          size="small"
-          @click="emit('update:days', 30)"
-        >30天</a-button>
+        <BarChartOutlined /> 文章发布趋势（近12个月）
       </div>
     </div>
     <div ref="containerRef" class="chart-container" />
@@ -95,11 +84,6 @@ watch(() => props.data, renderChart, { deep: true })
 .trend-title {
   font-size: 16px;
   font-weight: 600;
-}
-
-.trend-tabs {
-  display: flex;
-  gap: 8px;
 }
 
 .chart-container {

@@ -25,9 +25,6 @@
           AND address != ''
           AND address != '内网IP'
           AND address != '未知'
-          <if test="days != null">
-              AND create_time >= DATE_SUB(NOW(), INTERVAL #{days} DAY)
-          </if>
         GROUP BY province
         ORDER BY count DESC
     </select>
@@ -42,9 +39,6 @@
           AND address != ''
           AND address != '内网IP'
           AND address != '未知'
-          <if test="days != null">
-              AND create_time >= DATE_SUB(NOW(), INTERVAL #{days} DAY)
-          </if>
         GROUP BY city
         ORDER BY count DESC
     </select>

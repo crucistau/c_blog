@@ -138,7 +138,7 @@ git commit -m "feat(es): add elasticsearch 8.18.0 deps and search config"
 - [ ] **Step 2: 创建 ElasticsearchConfig.java**（v2 §5.3 完整代码）
 
 ```java
-package xyz.kuailemao.config;
+package xyz.crucistau.config;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.transport.ElasticsearchTransport;
@@ -248,7 +248,7 @@ public static final String ES_SYNC_ROUTING_KEY = "es_sync_routing_key";
 - [ ] **Step 2: EsIndexConst.java**
 
 ```java
-package xyz.kuailemao.constants;
+package xyz.crucistau.constants;
 
 public class EsIndexConst {
     public static final String ARTICLE_INDEX = "blog_article";
@@ -264,7 +264,7 @@ public class EsIndexConst {
 - [ ] **Step 3: EsSyncRabbitConfig.java**（参照 EmailRabbitConfig 模式）
 
 ```java
-package xyz.kuailemao.config.rabbit;
+package xyz.crucistau.config.rabbit;
 
 import org.springframework.amqp.core.*;
 import org.springframework.beans.factory.annotation.Value;
@@ -302,7 +302,7 @@ public class EsSyncRabbitConfig {
 - [ ] **Step 1: EsSyncMessage.java**（v2 §7.1）
 
 ```java
-package xyz.kuailemao.domain.dto;
+package xyz.crucistau.domain.dto;
 
 import lombok.*;
 import java.io.Serializable;
@@ -321,9 +321,9 @@ public class EsSyncMessage implements Serializable {
 - [ ] **Step 2: DocumentBuilder.java**（v2 §7.3）
 
 ```java
-package xyz.kuailemao.search.builder;
+package xyz.crucistau.search.builder;
 
-import xyz.kuailemao.domain.dto.EsSyncMessage.EntityType;
+import xyz.crucistau.domain.dto.EsSyncMessage.EntityType;
 
 public interface DocumentBuilder {
     EntityType type();
@@ -350,17 +350,17 @@ public interface DocumentBuilder {
 - [ ] **Step 1: 实现 ArticleDocumentBuilder**（v2 §7.3 完整逻辑）
 
 ```java
-package xyz.kuailemao.search.builder;
+package xyz.crucistau.search.builder;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import xyz.kuailemao.constants.EsIndexConst;
-import xyz.kuailemao.domain.dto.EsSyncMessage.EntityType;
-import xyz.kuailemao.domain.entity.*;
-import xyz.kuailemao.mapper.*;
+import xyz.crucistau.constants.EsIndexConst;
+import xyz.crucistau.domain.dto.EsSyncMessage.EntityType;
+import xyz.crucistau.domain.entity.*;
+import xyz.crucistau.mapper.*;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -420,7 +420,7 @@ public class ArticleDocumentBuilder implements DocumentBuilder {
 }
 ```
 
-> 说明：日期格式化用项目已有的 hutool `DateUtil`（v2 用 `TimeUtils`，若该工具类存在则替换；执行时 grep 确认 `xyz.kuailemao.utils.TimeUtils` 是否存在，存在则用之，否则用 hutool）。
+> 说明：日期格式化用项目已有的 hutool `DateUtil`（v2 用 `TimeUtils`，若该工具类存在则替换；执行时 grep 确认 `xyz.crucistau.utils.TimeUtils` 是否存在，存在则用之，否则用 hutool）。
 
 - [ ] **Step 2: 编译验证** — `mvn clean compile` → BUILD SUCCESS
 - [ ] **Step 3: Commit** — `git commit -m "feat(es): add article document builder"`
@@ -465,7 +465,7 @@ public class ArticleDocumentBuilder implements DocumentBuilder {
 - [ ] **Step 1: 实现 EsSyncListener**（v2 §7.2）
 
 ```java
-package xyz.kuailemao.listener;
+package xyz.crucistau.listener;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import jakarta.annotation.Resource;
@@ -473,10 +473,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import xyz.kuailemao.constants.RabbitConst;
-import xyz.kuailemao.domain.dto.EsSyncMessage;
-import xyz.kuailemao.handler.RabbitListenerErrorHandler;
-import xyz.kuailemao.search.builder.DocumentBuilder;
+import xyz.crucistau.constants.RabbitConst;
+import xyz.crucistau.domain.dto.EsSyncMessage;
+import xyz.crucistau.handler.RabbitListenerErrorHandler;
+import xyz.crucistau.search.builder.DocumentBuilder;
 
 import java.util.List;
 import java.util.Map;
@@ -507,7 +507,7 @@ public class EsSyncListener {
 }
 ```
 
-> `errorHandler = "rabbitListenerErrorHandler"` 复用现有 `xyz.kuailemao.handler.RabbitListenerErrorHandler`；消息处理抛异常时由 `application.yml` 重试策略（max-attempts: 3）重试，最终入死信。
+> `errorHandler = "rabbitListenerErrorHandler"` 复用现有 `xyz.crucistau.handler.RabbitListenerErrorHandler`；消息处理抛异常时由 `application.yml` 重试策略（max-attempts: 3）重试，最终入死信。
 
 - [ ] **Step 2: 编译验证** — `mvn clean compile` → BUILD SUCCESS
 - [ ] **Step 3: Commit** — `git commit -m "feat(es): add unified es sync listener"`
@@ -673,7 +673,7 @@ public class ArticleEsSearch implements ArticleSearch {
 }
 ```
 
-> `ElasticsearchClient` 的 search/highlight/multi_match 具体写法见 v2 §8.2；`stripMarkdown()` 复用项目现有 Markdown 工具（grep 确认 `xyz.kuailemao.utils` 下的 MarkdownUtils 或类似）。
+> `ElasticsearchClient` 的 search/highlight/multi_match 具体写法见 v2 §8.2；`stripMarkdown()` 复用项目现有 Markdown 工具（grep 确认 `xyz.crucistau.utils` 下的 MarkdownUtils 或类似）。
 
 - [ ] **Step 2: （可选）多实体综合搜索方法**
 
@@ -696,14 +696,14 @@ public class ArticleEsSearch implements ArticleSearch {
 - [ ] **Step 1: SearchRouter**（v2 §6.2）
 
 ```java
-package xyz.kuailemao.search;
+package xyz.crucistau.search;
 
 import jakarta.annotation.Resource;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import xyz.kuailemao.search.impl.ArticleDbSearch;
-import xyz.kuailemao.search.impl.ArticleEsSearch;
+import xyz.crucistau.search.impl.ArticleDbSearch;
+import xyz.crucistau.search.impl.ArticleEsSearch;
 
 @Component
 public class SearchRouter {

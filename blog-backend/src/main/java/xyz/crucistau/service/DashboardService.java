@@ -10,7 +10,7 @@ import java.util.List;
 public interface DashboardService {
     DashboardOverviewVO getOverview();
     List<TrendVO> getVisitTrend(Integer days);
-    List<TrendVO> getArticleTrend(Integer days);
-    List<RegionStatVO> getRegionStatistics(Integer days);
-    List<CityStatVO> getCityStatistics(Integer days);
+    List<TrendVO> getArticleTrend();
+    List<RegionStatVO> getRegionStatistics();
+    List<CityStatVO> getCityStatistics();
 }

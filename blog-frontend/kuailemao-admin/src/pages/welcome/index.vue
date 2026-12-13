@@ -22,8 +22,6 @@ const cityData = ref<CityStat[]>([])
 const loading = ref(true)
 
 const visitDays = ref(7)
-const articleDays = ref(7)
-const regionDays = ref(30)
 
 async function loadOverview() {
   const { data } = await getDashboardOverview()
@@ -36,22 +34,18 @@ async function loadVisitTrend(days: number) {
   visitTrend.value = data ?? []
 }
 
-async function loadArticleTrend(days: number) {
-  articleDays.value = days
-  const { data } = await getArticleTrend(days)
+async function loadArticleTrend() {
+  const { data } = await getArticleTrend()
   articleTrend.value = data ?? []
 }
 
-async function loadRegion(days: number) {
-  regionDays.value = days
-  const result = await getVisitorRegion(days)
+async function loadRegion() {
+  const result = await getVisitorRegion()
   regionData.value = result.data ?? []
-  // 同步刷新城市数据
-  loadCity(days)
 }
 
-async function loadCity(days: number) {
-  const result = await getVisitorCity(days)
+async function loadCity() {
+  const result = await getVisitorCity()
   cityData.value = result?.data ?? []
 }
 
@@ -59,9 +53,9 @@ onMounted(async () => {
   await Promise.all([
     loadOverview(),
     loadVisitTrend(7),
-    loadArticleTrend(7),
-    loadRegion(30),
-    loadCity(30),
+    loadArticleTrend(),
+    loadRegion(),
+    loadCity(),
   ])
   loading.value = false
 })
@@ -117,15 +111,11 @@ onMounted(async () => {
         <VisitorMap
           :data="regionData"
           :cityData="cityData"
-          :days="regionDays"
-          @update:days="loadRegion"
         />
       </div>
       <div class="chart-half">
         <ArticleTrend
           :data="articleTrend"
-          :days="articleDays"
-          @update:days="loadArticleTrend"
         />
       </div>
     </div>

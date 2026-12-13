@@ -69,17 +69,17 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     @Override
-    public List<TrendVO> getArticleTrend(Integer days) {
-        return articleMapper.selectArticleTrend(days);
+    public List<TrendVO> getArticleTrend() {
+        return articleMapper.selectArticleTrend();
     }
 
     @Override
-    public List<RegionStatVO> getRegionStatistics(Integer days) {
-        return visitorLogMapper.selectRegionStatistics(days);
+    public List<RegionStatVO> getRegionStatistics() {
+        return visitorLogMapper.selectRegionStatistics();
     }
 
     @Override
-    public List<CityStatVO> getCityStatistics(Integer days) {
-        return visitorLogMapper.selectCityStatistics(days);
+    public List<CityStatVO> getCityStatistics() {
+        return visitorLogMapper.selectCityStatistics();
     }
 }

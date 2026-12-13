@@ -36,23 +36,17 @@ export async function getVisitTrend(days: number = 7) {
   }).catch(msg => message.warn(msg))
 }
 
-// 获取文章发布趋势
-export async function getArticleTrend(days: number = 7) {
-  return useGet<TrendItem[]>('/dashboard/articleTrend', null, {
-    params: { days },
-  }).catch(msg => message.warn(msg))
+// 获取文章发布趋势（按月汇总最近 12 个月）
+export async function getArticleTrend() {
+  return useGet<TrendItem[]>('/dashboard/articleTrend').catch(msg => message.warn(msg))
 }
 
-// 获取访客地域分布
-export async function getVisitorRegion(days: number = 30) {
-  return useGet<RegionStat[]>('/dashboard/visitor/region', null, {
-    params: { days },
-  }).catch(msg => message.warn(msg))
+// 获取访客地域分布（全量汇总，不限时间）
+export async function getVisitorRegion() {
+  return useGet<RegionStat[]>('/dashboard/visitor/region').catch(msg => message.warn(msg))
 }
 
-// 获取访客城市分布
-export async function getVisitorCity(days: number = 30) {
-  return useGet<CityStat[]>('/dashboard/visitor/city', null, {
-    params: { days },
-  }).catch(msg => message.warn(msg))
+// 获取访客城市分布（全量汇总，不限时间）
+export async function getVisitorCity() {
+  return useGet<CityStat[]>('/dashboard/visitor/city').catch(msg => message.warn(msg))
 }

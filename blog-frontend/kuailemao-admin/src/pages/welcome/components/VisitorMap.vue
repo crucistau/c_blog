@@ -18,17 +18,11 @@ echarts.use([
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 echarts.registerMap('china', chinaGeo as any)
 
-// dataviz 已验证的 sequential blue ramp：访客数 magnitude，浅→深
-const COLOR_RAMP = ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', '#184f95', '#0d366b']
-const NO_DATA_COLOR = '#eef0f3'
-
 const props = defineProps<{
   data: RegionStat[]
   cityData: CityStat[]
-  days: number
 }>()
 
-const emit = defineEmits(['update:days'])
 const containerRef = ref<HTMLDivElement>()
 const chartRef = shallowRef<EChartsType | null>(null)
 let resizeObserver: ResizeObserver | undefined
@@ -208,23 +202,7 @@ watch([() => props.data, () => props.cityData], handleResize, { deep: true })
   <div class="map-card">
     <div class="map-header">
       <div class="map-title">
-        <EnvironmentOutlined /> 访客地域分布
-      </div>
-      <div class="map-tabs">
-        <a-button
-          :type="days === 7 ? 'primary' : 'default'"
-          size="small"
-          @click="emit('update:days', 7)"
-        >
-          7天
-        </a-button>
-        <a-button
-          :type="days === 30 ? 'primary' : 'default'"
-          size="small"
-          @click="emit('update:days', 30)"
-        >
-          30天
-        </a-button>
+        <EnvironmentOutlined /> 访客地域分布（累计）
       </div>
     </div>
     <div ref="containerRef" class="chart-container" />
@@ -256,11 +234,6 @@ watch([() => props.data, () => props.cityData], handleResize, { deep: true })
 .map-title {
   font-size: 16px;
   font-weight: 600;
-}
-
-.map-tabs {
-  display: flex;
-  gap: 8px;
 }
 
 .chart-container {

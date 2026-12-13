@@ -8,7 +8,7 @@ import xyz.crucistau.domain.vo.TrendVO;
 import java.util.List;
 
 public interface VisitorLogService extends IService<VisitorLog> {
-    List<RegionStatVO> getRegionStatistics(Integer days);
+    List<RegionStatVO> getRegionStatistics();
     List<TrendVO> getVisitTrend(Integer days);
     void recordVisit(VisitorLog log);
 }

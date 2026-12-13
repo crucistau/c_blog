@@ -13,3 +13,16 @@ export function fillTrendDates(data: TrendItem[], days: number, fillValue = 0): 
     return { date, count: countMap.get(date) ?? fillValue }
   })
 }
+
+/**
+ * 将按月趋势数据补全为最近 months 个月（含当月）的完整序列，缺失月份填 fillValue（默认 0）。
+ * 用于文章发布趋势图（按月汇总，months 需与后端 SQL 的统计窗口一致）。
+ */
+export function fillTrendMonths(data: TrendItem[], months: number, fillValue = 0): TrendItem[] {
+  const start = dayjs().subtract(months - 1, 'month').startOf('month')
+  const countMap = new Map(data.map(item => [item.date, item.count]))
+  return Array.from({ length: months }, (_, i) => {
+    const date = start.add(i, 'month').format('YYYY-MM')
+    return { date, count: countMap.get(date) ?? fillValue }
+  })
+}
